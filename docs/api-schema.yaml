@@ -1,0 +1,470 @@
+openapi: 3.0.3
+info:
+  title: Art Exam Topic Generator API
+  description: |
+    AI 기반 미술대학 입시 실기 문제 생성 시스템
+    
+    **포트폴리오 노트**: 이 API는 Django REST Framework 기반의 RESTful 설계와 AI 서비스 통합 패턴을 시연합니다.
+  version: 1.0.0
+  contact:
+    name: API Support
+    url: https://github.com/username/art-exam-api-portfolio
+
+servers:
+  - url: https://api.art-exam-portfolio.example.com/api
+    description: Portfolio Demo Server
+  - url: http://localhost:8000/api
+    description: Local Development Server
+
+paths:
+  /schools/:
+    get:
+      summary: 학교 목록 조회
+      tags: [Schools]
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: search
+          in: query
+          schema:
+            type: string
+          description: 학교명 검색
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedSchoolList'
+
+  /schools/{id}/departments/:
+    get:
+      summary: 학교별 학과 목록 조회
+      tags: [Schools]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  results:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Department'
+
+  /subjects/:
+    get:
+      summary: 실기 문제 목록 조회
+      tags: [Subjects]
+      parameters:
+        - name: school_id
+          in: query
+          schema:
+            type: integer
+          description: 학교별 필터링
+        - name: department_id
+          in: query
+          schema:
+            type: integer
+          description: 학과별 필터링
+        - name: year
+          in: query
+          schema:
+            type: integer
+          description: 출제연도별 필터링
+        - name: exam_period
+          in: query
+          schema:
+            type: string
+            enum: [정시, 수시]
+          description: 시험기간별 필터링
+        - name: is_ai_generated
+          in: query
+          schema:
+            type: boolean
+          description: AI 생성 여부 필터링
+        - name: keywords
+          in: query
+          schema:
+            type: string
+          description: 키워드 검색 (쉼표로 구분)
+        - name: search
+          in: query
+          schema:
+            type: string
+          description: 전문 검색 (제목, 내용)
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedSubjectList'
+
+  /subjects/{id}/:
+    get:
+      summary: 특정 문제 상세 조회
+      tags: [Subjects]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubjectDetail'
+        '404':
+          description: 문제를 찾을 수 없음
+
+  /topics/generate/:
+    post:
+      summary: AI 기반 맞춤형 주제 생성
+      tags: [AI Topics]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TopicGenerationRequest'
+      responses:
+        '200':
+          description: 주제 생성 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TopicGenerationResponse'
+        '400':
+          description: 잘못된 요청 데이터
+        '429':
+          description: Rate limit 초과
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RateLimitError'
+        '500':
+          description: AI 서비스 오류
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIServiceError'
+
+  /health/:
+    get:
+      summary: 기본 헬스체크
+      tags: [Health]
+      responses:
+        '200':
+          description: 서비스 정상
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthCheck'
+
+  /health/detailed/:
+    get:
+      summary: 상세 헬스체크 (DB, AI 서비스 포함)
+      tags: [Health]
+      responses:
+        '200':
+          description: 상세 상태 정보
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailedHealthCheck'
+
+components:
+  schemas:
+    School:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+          example: "홍익대학교"
+        department_count:
+          type: integer
+          description: 소속 학과 수
+        created_at:
+          type: string
+          format: date-time
+
+    Department:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+          example: "회화과"
+        school:
+          type: string
+          example: "홍익대학교"
+        subject_count:
+          type: integer
+          description: 보유 문제 수
+        created_at:
+          type: string
+          format: date-time
+
+    Subject:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+          example: "2023학년도 정시 회화 실기"
+        school:
+          type: string
+        department:
+          type: string
+        year:
+          type: integer
+          example: 2023
+        exam_period:
+          type: string
+          enum: [정시, 수시]
+        keywords:
+          type: array
+          items:
+            type: string
+        is_ai_generated:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+
+    SubjectDetail:
+      allOf:
+        - $ref: '#/components/schemas/Subject'
+        - type: object
+          properties:
+            problems:
+              type: array
+              items:
+                $ref: '#/components/schemas/Problem'
+            general_info:
+              $ref: '#/components/schemas/GeneralInfo'
+            content:
+              type: string
+              description: 레거시 호환용 텍스트 형태 문제
+
+    Problem:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [주요과제, 선택과제, 기초과제]
+        description:
+          type: string
+          example: "주어진 오브제를 활용한 정물 수채화"
+        materials:
+          type: array
+          items:
+            type: string
+          example: ["수채화 물감", "화지", "붓"]
+        size:
+          type: string
+          example: "4절지"
+        time:
+          type: string
+          example: "4시간"
+
+    GeneralInfo:
+      type: object
+      properties:
+        evaluation_criteria:
+          type: array
+          items:
+            type: string
+          example: ["형태의 정확성", "색감의 조화", "구성의 독창성"]
+        notes:
+          type: array
+          items:
+            type: string
+          example: ["개인 물감 지참", "화지는 제공"]
+
+    TopicGenerationRequest:
+      type: object
+      required:
+        - school_id
+        - department_id
+      properties:
+        school_id:
+          type: integer
+          minimum: 1
+        department_id:
+          type: integer
+          minimum: 1
+        keywords:
+          type: array
+          items:
+            type: string
+          maxItems: 5
+          example: ["변화", "입체표현", "현대적"]
+
+    TopicGenerationResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          properties:
+            title:
+              type: string
+              example: "변화하는 도시 공간의 입체적 해석"
+            problems:
+              type: array
+              items:
+                $ref: '#/components/schemas/Problem'
+            evaluation_criteria:
+              type: array
+              items:
+                type: string
+            notes:
+              type: array
+              items:
+                type: string
+            keywords:
+              type: array
+              items:
+                type: string
+            generated_at:
+              type: string
+              format: date-time
+
+    PaginatedSchoolList:
+      type: object
+      properties:
+        count:
+          type: integer
+        next:
+          type: string
+          nullable: true
+        previous:
+          type: string
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/School'
+
+    PaginatedSubjectList:
+      type: object
+      properties:
+        count:
+          type: integer
+        next:
+          type: string
+          nullable: true
+        previous:
+          type: string
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Subject'
+
+    HealthCheck:
+      type: object
+      properties:
+        status:
+          type: string
+          example: "healthy"
+        timestamp:
+          type: string
+          format: date-time
+
+    DetailedHealthCheck:
+      type: object
+      properties:
+        status:
+          type: string
+          example: "healthy"
+        services:
+          type: object
+          properties:
+            database:
+              $ref: '#/components/schemas/ServiceStatus'
+            ai_service:
+              $ref: '#/components/schemas/ServiceStatus'
+            cache:
+              $ref: '#/components/schemas/ServiceStatus'
+        timestamp:
+          type: string
+          format: date-time
+
+    ServiceStatus:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [healthy, unhealthy]
+        response_time:
+          type: integer
+          description: 응답 시간 (ms)
+
+    RateLimitError:
+      type: object
+      properties:
+        error:
+          type: string
+          example: "Rate limit exceeded"
+        message:
+          type: string
+          example: "분당 5회 제한을 초과했습니다."
+        retry_after:
+          type: integer
+          description: 재시도까지 대기 시간 (초)
+
+    AIServiceError:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        error:
+          type: string
+          example: "AI 서비스 일시 오류"
+        code:
+          type: string
+          example: "AI_SERVICE_ERROR"
+        details:
+          type: string
+          example: "잠시 후 다시 시도해주세요."
+
+tags:
+  - name: Schools
+    description: 학교 및 학과 관리
+  - name: Subjects
+    description: 실기 문제 관리
+  - name: AI Topics
+    description: AI 기반 주제 생성
+  - name: Health
+    description: 시스템 상태 모니터링
